@@ -43,3 +43,7 @@ const products = await prisma.product.findMany();
 ```
 
 This retrieves all products from your database using Prisma Client.
+
+npx prisma validate
+
+Test-NetConnection gateway01.ap-northeast-1.prod.aws.tidbcloud.com -Port 4000
