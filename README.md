@@ -1,32 +1,45 @@
-Create your Prisma schema
+# Prisma Setup Guide
 
-Define User, Product, Order and Category models in schema.prisma.
+## 1. Create Your Prisma Schema
 
+Define your `User`, `Product`, `Order`, and `Category` models in `prisma/schema.prisma`.
 
+## 2. Validate Your Schema
 
-Validate your schema
+Run the following command:
+
+```bash
 npx prisma validate
+```
 
+This checks your Prisma schema for errors.
 
-Check for schema errors.
+## 3. Generate Prisma Client
 
+Run:
 
-
-Generate Prisma Client
+```bash
 npx prisma generate
+```
 
+This generates Prisma Client, allowing you to interact with your database using JavaScript.
 
-Generate the JavaScript client.
+## 4. Create Database Tables
 
+Run:
 
-
-Create database tables
+```bash
 npx prisma migrate dev --name init
+```
 
+This creates and applies your first database migration.
 
-Create and apply your first migration.
+## 5. Use Prisma in Node.js
 
+Example:
 
-
-Use Prisma in Node.js
+```javascript
 const products = await prisma.product.findMany();
+```
+
+This retrieves all products from your database using Prisma Client.
