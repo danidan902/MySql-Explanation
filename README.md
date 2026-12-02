@@ -1,139 +1,237 @@
 
-# Prisma + TiDB Cloud Setup Guide
+# Node.js + Express + MySQL2 Backend API
 
-A step-by-step guide to configuring Prisma ORM with TiDB Cloud (MySQL-compatible database) in a Node.js backend application.
+A backend API built with Node.js, Express.js, and MySQL2 for managing an e-commerce application.
 
-## 1. Install Prisma
+## 1. Install Dependencies
 
-Install Prisma CLI and Prisma Client:
-
-```bash
-npm install prisma@6.19.3 @prisma/client@6.19.3
-```
-
-## 2. Initialize Prisma
-
-Run the following command:
+Install the required packages:
 
 ```bash
-npx prisma init
+npm install express mysql2 dotenv cors
 ```
 
-This creates the Prisma configuration and schema files.
-
-## 3. Configure Database Connection
-
-Add your TiDB Cloud connection string to your `.env` file:
-
-```env
-DATABASE_URL="mysql://USERNAME:PASSWORD@HOST:4000/DATABASE_NAME?sslaccept=strict"
-```
-
-Replace `USERNAME`, `PASSWORD`, `HOST`, and `DATABASE_NAME` with your actual TiDB Cloud credentials.
-
-## 4. Create Your Prisma Schema
-
-Open `prisma/schema.prisma` and define your database models.
-
-Example:
-
-```prisma
-generator client {
-  provider = "prisma-client-js"
-}
-
-datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
-}
-```
-
-Add your application models, such as:
-
-- User
-- Product
-- Category
-- Cart
-- Order
-- OrderItem
-
-## 5. Validate Your Schema
-
-Run the following command:
+Install development dependencies:
 
 ```bash
-npx prisma validate
+npm install --save-dev nodemon
 ```
 
-This checks your Prisma schema for errors.
-
-## 6. Generate Prisma Client
-
-Run:
-
-```bash
-npx prisma generate
-```
-
-This generates Prisma Client, allowing you to interact with your database using JavaScript.
-
-## 7. Test TiDB Cloud Connection
-
-On Windows PowerShell, run:
-
-```powershell
-Test-NetConnection YOUR_TIDB_HOST -Port 4000
-```
-
-Check the result:
+## 2. Project Structure
 
 ```text
-TcpTestSucceeded : True
+backend/
+├── config/
+│   └── db.js
+├── controllers/
+│   ├── authController.js
+│   ├── productController.js
+│   ├── categoryController.js
+│   ├── cartController.js
+│   └── orderController.js
+├── middleware/
+│   ├── authMiddleware.js
+│   └── adminMiddleware.js
+├── routes/
+│   ├── authRoutes.js
+│   ├── productRoutes.js
+│   ├── categoryRoutes.js
+│   ├── cartRoutes.js
+│   └── orderRoutes.js
+├── .env
+├── .gitignore
+├── package.json
+└── server.js
 ```
 
-`True` means the database host is reachable through port 4000. It does not verify your database credentials.
+## 3. Configure Environment Variables
 
-## 8. Create Database Tables
+Create a `.env` file in your backend root directory:
 
-Run:
+```env
+PORT=5000
 
-```bash
-npx prisma migrate dev --name init
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=ecommerce
+DB_PORT=3306
 ```
 
-This creates and applies your first database migration.
+Update these values according to your MySQL database configuration.
 
-## 9. Use Prisma in Node.js
+## 4. Create MySQL Database
 
-Import Prisma Client into your backend:
+Open MySQL or phpMyAdmin and execute:
+
+```sql
+CREATE DATABASE ecommerce;
+
+USE ecommerce;
+```
+
+## 5. Configure MySQL Connection
+
+Create `config/db.js`:
 
 ```javascript
-const { PrismaClient } = require("@prisma/client");
+const mysql = require("mysql2/promise");
+require("dotenv").config();
 
-const prisma = new PrismaClient();
+const pool = mysql.createPool({
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  port: process.env.DB_PORT || 3306,
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+module.exports = pool;
 ```
 
-Example: Retrieve all products.
+This creates a MySQL connection pool for handling database queries efficiently.
+
+## 6. Test Database Connection
+
+Create `server.js`:
 
 ```javascript
-const products = await prisma.product.findMany();
-```
+const express = require("express");
+const cors = require("cors");
+require("dotenv").config();
 
-Example: Create a product.
+const db = require("./config/db");
 
-```javascript
-const product = await prisma.product.create({
-  data: {
-    name: "Laptop",
-    price: 45000,
-    stock: 10
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.json({
+    message: "Backend API is running successfully"
+  });
+});
+
+app.get("/api/test-db", async (req, res) => {
+  try {
+    const [rows] = await db.query("SELECT 1 AS connected");
+
+    res.json({
+      message: "MySQL database connected successfully",
+      data: rows
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      message: "Database connection failed"
+    });
   }
+});
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
 ```
 
-## 10. API Endpoints
+Start your backend:
 
-Here is the first version of the backend API:
+```bash
+npm run dev
+```
+
+Test the database connection:
+
+```text
+http://localhost:5000/api/test-db
+```
+
+## 7. Create Database Tables
+
+Example MySQL tables:
+
+```sql
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role ENUM('customer', 'admin') DEFAULT 'customer',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) UNIQUE NOT NULL
+);
+
+CREATE TABLE products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    price DECIMAL(10, 2) NOT NULL,
+    stock INT DEFAULT 0,
+    category_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES categories(id)
+);
+```
+
+## 8. Example MySQL Queries with MySQL2
+
+### Get all products
+
+```javascript
+const [products] = await db.query(
+  "SELECT * FROM products"
+);
+```
+
+### Get one product
+
+```javascript
+const [products] = await db.query(
+  "SELECT * FROM products WHERE id = ?",
+  [req.params.id]
+);
+```
+
+### Insert a product
+
+```javascript
+const [result] = await db.query(
+  "INSERT INTO products (name, price, stock) VALUES (?, ?, ?)",
+  ["Laptop", 45000, 10]
+);
+```
+
+### Update a product
+
+```javascript
+await db.query(
+  "UPDATE products SET name = ?, price = ? WHERE id = ?",
+  ["Dell Laptop", 50000, 1]
+);
+```
+
+### Delete a product
+
+```javascript
+await db.query(
+  "DELETE FROM products WHERE id = ?",
+  [1]
+);
+```
+
+Always use parameterized queries (`?`) to help prevent SQL injection.
+
+## 9. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -156,53 +254,45 @@ Here is the first version of the backend API:
 | GET | `/api/orders/my-orders` | Customer orders |
 | GET | `/api/orders/admin/all` | All orders (admin) |
 
-## 11. Useful Prisma Commands
+## 10. Package Scripts
 
-| Command | Description |
-|---|---|
-| `npx prisma -v` | Check Prisma version |
-| `npx prisma validate` | Validate schema |
-| `npx prisma generate` | Generate Prisma Client |
-| `npx prisma migrate dev --name init` | Create migration |
-| `npx prisma migrate status` | Check migration status |
-| `npx prisma studio` | Open Prisma Studio |
-| `npx prisma db pull` | Pull database schema |
-| `npx prisma migrate deploy` | Apply migrations in production |
+Add these scripts to your `package.json`:
 
-## 12. Production Deployment
+```json
+"scripts": {
+  "start": "node server.js",
+  "dev": "nodemon server.js"
+}
+```
 
-Before deploying your backend:
+Run development server:
 
-1. Configure your production database connection.
-2. Set the `DATABASE_URL` environment variable on your hosting provider.
-3. Generate Prisma Client:
+```bash
+npm run dev
+```
 
-   ```bash
-   npx prisma generate
-   ```
+Run production server:
 
-4. Apply production migrations:
+```bash
+npm start
+```
 
-   ```bash
-   npx prisma migrate deploy
-   ```
+## 11. Security Recommendations
 
-5. Never upload your `.env` file or database credentials to GitHub.
-
-## 13. Important Notes
-
-- TiDB Cloud is compatible with the MySQL protocol.
-- Prisma uses the MySQL provider to connect to TiDB.
-- Ensure your TiDB cluster is running and accessible.
-- Check your database credentials and SSL configuration.
-- Test migrations against your TiDB cluster before production deployment.
-- If your hosting provider does not support Prisma, consider using the `mysql2` package directly.
+- Store database credentials in environment variables.
+- Never upload `.env` to GitHub.
+- Use bcrypt to hash passwords.
+- Use JWT for authentication.
+- Protect admin routes with role-based middleware.
+- Validate and sanitize user inputs.
+- Always use parameterized SQL queries.
+- Use HTTPS in production.
 
 ## Technologies
 
 - Node.js
 - Express.js
-- Prisma ORM
 - MySQL
-- TiDB Cloud
+- MySQL2
 - JavaScript
+- REST API
